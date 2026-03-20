@@ -304,8 +304,3 @@ echo "  ${GREEN}🎉 All done!${RESET} Open a new shell to"
 echo "  pick up your fresh config. ${GREEN}Welcome home!${RESET}"
 echo "  ${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${RESET}"
 echo ""
-
-while true; do
-  fireworks
-  sleep 5
-done
