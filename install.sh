@@ -1,16 +1,13 @@
-#!/usr/bin/env bash
+#!/usr/bin/env zsh
 # Stow all packages in this repo.
 # Usage: ./install.sh
 
 set -euo pipefail
 cd "$(dirname "$0")"
 
-packages=()
-for dir in */; do
-  packages+=("${dir%/}")
-done
+packages=(*/(:t))
 
-if [ ${#packages[@]} -eq 0 ]; then
+if (( ${#packages} == 0 )); then
   echo "No packages found."
   exit 0
 fi
