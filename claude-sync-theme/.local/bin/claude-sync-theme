@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Syncs Claude Code theme to the current macOS system appearance.
+# Usage: claude-sync-theme
+
+APPEARANCE=$(defaults read -g AppleInterfaceStyle 2>/dev/null)
+CURRENT=$(claude config get theme 2>/dev/null)
+
+if [[ "$APPEARANCE" == "Dark" ]]; then
+    DESIRED="dark"
+else
+    DESIRED="light"
+fi
+
+[[ "$CURRENT" == "$DESIRED" ]] && exit 0
+
+claude config set theme "$DESIRED"
