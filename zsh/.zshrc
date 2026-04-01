@@ -43,3 +43,12 @@ case ":$PATH:" in
   *) export PATH="$PNPM_HOME:$PATH" ;;
 esac
 # pnpm end
+
+# pb utils
+pbd() {
+  pbpaste | base64 -D
+}
+
+pbdc() {
+  pbd | pbcopy
+}
