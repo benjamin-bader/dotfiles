@@ -14,6 +14,12 @@ eval "$(starship init zsh)"
 
 alias vim=nvim
 
+# Don't make me use nano anymore please
+export EDITOR=nvim
+
+# k9s can open shells to nodes!
+export K9S_FEATURE_GATE_NODE_SHELL=true
+
 # fzf bindings
 source <(fzf --zsh)
 

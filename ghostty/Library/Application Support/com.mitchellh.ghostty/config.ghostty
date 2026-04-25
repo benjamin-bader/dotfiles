@@ -1,1 +1,3 @@
 theme = dark:Catppuccin Mocha,light:3024 Day
+
+confirm-close-surface = false
