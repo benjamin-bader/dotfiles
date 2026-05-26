@@ -41,6 +41,41 @@ alias grc="git rebase --continue"
 alias gri="git rebase --interactive"
 alias gs="git status"
 
+# Correct common git typos where the space lands in the wrong place,
+# e.g. "gitp ull" / "gi tpull" / "gitpull" -> "git pull". Falls through
+# to any pre-existing command_not_found_handler (e.g. brew's) otherwise.
+if (( $+functions[command_not_found_handler] )) && (( ! $+functions[_prev_command_not_found_handler] )); then
+  functions[_prev_command_not_found_handler]=$functions[command_not_found_handler]
+fi
+
+command_not_found_handler() {
+  if (( $# >= 2 )); then
+    local joined="$1$2"
+    if [[ "$joined" == git?* ]]; then
+      local sub="${joined#git}"
+      shift 2
+      print -u2 "zsh: correcting to: git $sub $*"
+      git "$sub" "$@"
+      return $?
+    fi
+  elif (( $# == 1 )) && [[ "$1" == git?* ]]; then
+    local sub="${1#git}"
+    print -u2 "zsh: correcting to: git $sub"
+    git "$sub"
+    return $?
+  fi
+  if (( $+functions[_prev_command_not_found_handler] )); then
+    _prev_command_not_found_handler "$@"
+    return $?
+  fi
+  print -u2 "zsh: command not found: $1"
+  return 127
+}
+
+# Go stuff
+export GOPATH="$HOME/go"
+export GOBIN="$GOPATH/bin"
+export PATH="$PATH:$GOBIN"
 
 # pnpm
 export PNPM_HOME="$HOME/Library/pnpm"
@@ -58,3 +93,7 @@ pbd() {
 pbdc() {
   pbd | pbcopy
 }
+
+if [ -f ~/.zsh_tenantctl]; then
+  source ~/.zsh_tenantctl
+fi
