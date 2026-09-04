@@ -1,3 +1,6 @@
+# together completions
+fpath=(/Users/bbader/.zsh/completions $fpath)
+
 # Claude Code, and others
 export PATH="$HOME/.local/bin:$PATH"
 
@@ -5,6 +8,11 @@ export PATH="$HOME/.local/bin:$PATH"
 eval "$(/opt/homebrew/bin/brew shellenv zsh)"
 
 export PATH="$(brew --prefix)/bin:$(brew --prefix)/sbin:$PATH"
+
+# SSH Agent
+# Normally we'd eval "$($(brew --prefix)/bin/ssh-agent -s)" but we have something *better* -
+# a launchd agent that starts the ssh-agent and keeps it alive.
+export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
 
 # Mise
 eval "$(mise activate zsh)"
@@ -94,6 +102,10 @@ pbdc() {
   pbd | pbcopy
 }
 
-if [ -f ~/.zsh_tenantctl]; then
+if [ -f ~/.zsh_tenantctl ]; then
   source ~/.zsh_tenantctl
+fi
+
+if [ -f ~/.profile_creds ]; then
+  source ~/.profile_creds
 fi

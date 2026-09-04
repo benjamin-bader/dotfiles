@@ -1,0 +1,13 @@
+[commit]
+	gpgsign = true
+
+[user]
+	signingKey = ~/.ssh/id_gh3_sk.pub
+
+[gpg]
+	format = ssh
+
+[gpg "ssh"]
+    allowedSignersFile = ~/.ssh/allowed_signers
+
+
