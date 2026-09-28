@@ -13,8 +13,24 @@
 	defaultBranchName = main
 	defaultBranch = main
 
+# hasconfig glob-matches the literal remote URL with no normalization between
+# the two SSH spellings, so each org needs both: the scp-style form and the
+# ssh:// scheme form. The url.insteadOf rewrite above produces the ssh:// form,
+# so without these an HTTPS-cloned repo silently commits unsigned.
 [includeIf "hasconfig:remote.*.url:git@github.com:togethercomputer/**"]
 	path = ~/.gitconfig-work
 
+[includeIf "hasconfig:remote.*.url:ssh://git@github.com/togethercomputer/**"]
+	path = ~/.gitconfig-work
+
+[includeIf "hasconfig:remote.*.url:https://github.com/togethercomputer/**"]
+	path = ~/.gitconfig-work
+
 [includeIf "hasconfig:remote.*.url:git@github.com:togethersecured/**"]
+	path = ~/.gitconfig-work
+
+[includeIf "hasconfig:remote.*.url:ssh://git@github.com/togethersecured/**"]
+	path = ~/.gitconfig-work
+
+[includeIf "hasconfig:remote.*.url:https://github.com/togethersecured/**"]
 	path = ~/.gitconfig-work

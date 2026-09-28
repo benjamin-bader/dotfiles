@@ -22,6 +22,7 @@ This installs Xcode CLI tools, Homebrew, brew dependencies, and stows all packag
 | `git` | `.gitconfig`, plus `.gitconfig-work` included conditionally for `togethercomputer`/`togethersecured` remotes (work identity and SSH commit signing) |
 | `ghostty` | Ghostty terminal config |
 | `ssh` | `ssh-agent` launchd job and its start script, plus `allowed_signers` for verifying SSH-signed commits |
+| `claude` | Claude Code `settings.json`, plus the `git-sign-notify.sh` hook that warns before a git command needing a hardware-key signature |
 
 ## Usage
 
@@ -30,6 +31,36 @@ This installs Xcode CLI tools, Homebrew, brew dependencies, and stows all packag
 ```bash
 ./install.sh
 ```
+
+### Claude Code signing notifications
+
+`claude/.claude/hooks/git-sign-notify.sh` runs as a `PreToolUse`/`Bash` hook and
+posts a desktop notification before Claude Code runs a git command that will ask
+the YubiKey for a signature, so there's time to touch it. It fires on
+`commit`/`revert`/`merge`/`cherry-pick`/`rebase` when `commit.gpgsign` is true
+(and on `tag` when `tag.gpgsign` is), honors an explicit `-S`, and stays quiet on
+`--no-gpg-sign` and in repos that don't sign — so it's silent in this repo, whose
+personal remote doesn't match the work `includeIf`. It always exits 0 and can
+never block a commit.
+
+The notification is an OSC 777 escape sequence written to the pty of the `claude`
+process that spawned the hook, not an `osascript` call. That matters twice over:
+the sequence is bound to the terminal surface it came from, so clicking the
+notification focuses *that tab*, whereas an `osascript` notification is
+attributed to Script Editor and clicking one focuses Script Editor. Set
+`GIT_SIGN_NOTIFY_MODE=osascript` (or `both`) to override.
+
+**If notifications ever go silent, check the terminal's macOS notification
+permission before suspecting the escape sequence.** The two are
+indistinguishable from the outside — Ghostty parses the sequence and then posts
+nothing at all. `cmd+shift+,` (`reload_config`) is the quick independent check,
+since Ghostty notifies on config reload by default.
+
+Two things this package deliberately does *not* do. `~/.claude/hooks/nono-hook.sh`
+is referenced by `settings.json` but isn't tracked: nono installs it itself for
+the claude-code profile, and it no-ops unless `$NONO_CAP_FILE` is set, so a
+missing copy is harmless. And `settings.json` is rewritten by Claude Code itself
+— changing the theme or effort level will turn up as a diff here.
 
 ### launchd agents
 

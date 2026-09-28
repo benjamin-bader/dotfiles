@@ -31,6 +31,13 @@ export K9S_FEATURE_GATE_NODE_SHELL=true
 # fzf bindings
 source <(fzf --zsh)
 
+# rbenv
+eval "$(rbenv init - zsh)"
+
+# flutter
+export FLUTTER_HOME="$HOME/opt/flutter"
+export PATH="$FLUTTER_HOME/bin:$PATH"
+
 # Git, etc completions
 if type brew &>/dev/null; then
   FPATH=$(brew --prefix)/share/zsh-completions:$FPATH
@@ -109,3 +116,9 @@ fi
 if [ -f ~/.profile_creds ]; then
   source ~/.profile_creds
 fi
+
+# rust
+if [ -f ~/.cargo/env ]; then
+  source ~/.cargo/env
+fi
+
