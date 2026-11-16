@@ -14,15 +14,6 @@ set -uo pipefail
 cmd="$(cat | jq -r '.tool_input.command // ""' 2>/dev/null)" || exit 0
 [ -n "$cmd" ] || exit 0
 
-# TEMPORARY INSTRUMENTATION (strip before committing): absolute path, no $HOME
-# dependency -- an unset $HOME here would make the write fail silently.
-{
-  printf '%s | HOME=%s | PWD=%s | cmd=%s\n' \
-    "$(date '+%H:%M:%S')" "${HOME:-<UNSET>}" "${PWD:-<UNSET>}" \
-    "$(printf '%s' "$cmd" | head -c 200 | tr '\n' ' ')"
-} | tee -a /tmp/git-sign-notify.log "$HOME/git-sign-notify.log" 2>/dev/null \
-    | logger -t git-sign-notify 2>/dev/null || true
-
 # Explicit opt-out always wins.
 printf '%s' "$cmd" | grep -q -- '--no-gpg-sign' && exit 0
 

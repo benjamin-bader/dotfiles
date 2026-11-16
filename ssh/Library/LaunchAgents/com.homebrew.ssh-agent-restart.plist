@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Restarts com.homebrew.ssh-agent when Homebrew's openssh binaries have really
+  changed. A running agent keeps its old binary in memory but starts the new
+  ssh-sk-helper from disk; after an upgrade the two do not match, and every
+  FIDO (-sk) signature fails with "agent refused operation".
+
+  launchd starts this job when the Cellar directory changes -- a new version
+  directory on upgrade, a removed one on cleanup. WatchPaths fires on *any*
+  event under that path, not only on an upgrade, so the job does not act on the
+  event alone: ssh-agent-restart.sh restarts the agent only when the
+  fingerprint of the ssh-agent binary differs from the one ssh-agent.sh
+  recorded when the running agent started. A spurious event is logged to
+  ~/.ssh/agent-restart.log and otherwise does nothing.
+
+  The restarted agent has no keys; ssh loads them again on first use
+  (AddKeysToAgent in ~/.ssh/config), so a FIDO key asks for a touch once.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.homebrew.ssh-agent-restart</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/Users/bbader/.ssh/ssh-agent-restart.sh</string>
+    </array>
+    <key>WatchPaths</key>
+    <array>
+        <string>/opt/homebrew/Cellar/openssh</string>
+    </array>
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+    <key>StandardErrorPath</key>
+    <string>/Users/bbader/.ssh/agent-restart.err.log</string>
+</dict>
+</plist>

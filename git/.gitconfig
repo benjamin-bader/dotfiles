@@ -1,6 +1,7 @@
 [user]
 	name = Ben Bader
 	email = bbader@together.ai
+	signingkey = ~/.ssh/id_github_sk.pub
 
 [alias]
 	co = checkout

@@ -14,6 +14,52 @@ export PATH="$(brew --prefix)/bin:$(brew --prefix)/sbin:$PATH"
 # a launchd agent that starts the ssh-agent and keeps it alive.
 export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
 
+# Load every private key in ~/.ssh into the running agent. Keys the agent
+# already holds are skipped, so re-running is cheap and, in particular, doesn't
+# make the FIDO key prompt for another touch. Pass names to load only those:
+#   ssh-add-all id_gh4 ben_personal
+ssh-add-all() {
+  local key fp
+  local -a names loaded
+  local rc=0 explicit=0
+
+  if (( $# )); then
+    names=("$@")
+    explicit=1
+  else
+    # Discover by .pub, since the agent only needs the private half and every
+    # real key has one. A stray .pub with no private key (id_gh3_sk) is skipped
+    # by the existence check below.
+    local -a pubs=("$HOME"/.ssh/*.pub(N))
+    names=(${pubs[@]:t:r})
+  fi
+
+  loaded=(${(f)"$(ssh-add -l 2>/dev/null | awk '{print $2}')"})
+
+  for key in "${names[@]}"; do
+    if [[ ! -f "$HOME/.ssh/$key" ]]; then
+      # Expected during discovery (a .pub with no private key); a mistake when
+      # the caller named the key.
+      if (( explicit )); then
+        print -u2 "ssh-add-all: no private key at ~/.ssh/$key"
+        rc=1
+      fi
+      continue
+    fi
+
+    fp=$(ssh-keygen -lf "$HOME/.ssh/$key.pub" 2>/dev/null | awk '{print $2}')
+    if [[ -n "$fp" ]] && (( ${loaded[(Ie)$fp]} )); then
+      print "already loaded: $key"
+      continue
+    fi
+
+    print "adding: $key"
+    ssh-add "$HOME/.ssh/$key" || rc=1
+  done
+
+  return $rc
+}
+
 # Mise
 eval "$(mise activate zsh)"
 
@@ -122,3 +168,13 @@ if [ -f ~/.cargo/env ]; then
   source ~/.cargo/env
 fi
 
+
+# bun completions
+[ -s "/Users/bbader/.bun/_bun" ] && source "/Users/bbader/.bun/_bun"
+
+# bun
+export BUN_INSTALL="$HOME/.bun"
+export PATH="$BUN_INSTALL/bin:$PATH"
+
+# togetherlink
+export PATH="/Users/bbader/.local/bin:$PATH"

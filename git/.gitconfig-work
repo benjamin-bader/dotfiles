@@ -2,7 +2,7 @@
 	gpgsign = true
 
 [user]
-	signingKey = ~/.ssh/id_gh3_sk.pub
+	signingKey = ~/.ssh/id_github_sk.pub
 
 [gpg]
 	format = ssh

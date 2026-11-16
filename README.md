@@ -64,9 +64,44 @@ missing copy is harmless. And `settings.json` is rewritten by Claude Code itself
 
 ### launchd agents
 
-The `ssh` package is currently the only one that ships a launch agent:
+The `ssh` package is currently the only one that ships launch agents:
 `com.homebrew.ssh-agent`, which runs Homebrew's `ssh-agent` on a fixed socket at
-`~/.ssh/agent.sock`.
+`~/.ssh/agent.sock`, and `com.homebrew.ssh-agent-restart`, which restarts it when
+Homebrew's openssh binaries change.
+
+#### The ssh-agent restart job
+
+**Why it exists.** A running `ssh-agent` keeps its own binary in memory but loads
+`ssh-sk-helper` from disk. After `brew upgrade openssh` the two no longer match
+and every FIDO (`-sk`) signature fails with "agent refused operation" until the
+agent is restarted. Apple's built-in launchd agent cannot drive an `-sk` key at
+all — it ships no `ssh-sk-helper` — which is why the Homebrew agent is used here.
+
+**Why it is guarded.** The job is triggered by `WatchPaths` on
+`/opt/homebrew/Cellar/openssh`, and that fires on *any* event under that path —
+Spotlight indexing, `brew cleanup`, even a metadata-only touch — not only on an
+upgrade. Acting on the event alone restarted healthy agents, which costs a
+hardware-key touch and can cut an in-flight signature in half, itself a way to
+produce "agent refused operation". So the event is a hint only:
+`ssh-agent-restart.sh` restarts the agent solely when the SHA-256 of `ssh-agent`
+differs from the fingerprint that `ssh-agent.sh` recorded when the running agent
+started. Spurious events are logged and otherwise do nothing.
+
+Every decision is logged to `~/.ssh/agent-restart.log` — read that first if
+signing misbehaves. `openssh unchanged (…)` means the job fired and correctly
+did nothing; `openssh changed … restarting agent` means it acted.
+
+To reload just this job after editing its plist:
+
+```bash
+launchctl bootout   gui/$(id -u)/com.homebrew.ssh-agent-restart
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.homebrew.ssh-agent-restart.plist
+```
+
+Editing `ssh-agent.sh` or `ssh-agent-restart.sh` needs no plist reload — launchd
+reads the script at each run. A change to `ssh-agent.sh` takes effect the next
+time the agent starts; applying it to the *already-running* agent means restarting
+that agent, which drops its keys and costs one hardware-key touch.
 
 Stowing only creates the symlink in `~/Library/LaunchAgents/`. launchd picks new
 agents up at the next login — to load one now without logging out:
