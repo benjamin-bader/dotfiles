@@ -21,7 +21,7 @@ This installs Xcode CLI tools, Homebrew, brew dependencies, and stows all packag
 | `zsh` | `.zshrc` — shell config, aliases, tool initialization |
 | `git` | `.gitconfig`, plus `.gitconfig-work` included conditionally for `togethercomputer`/`togethersecured` remotes (work identity and SSH commit signing) |
 | `ghostty` | Ghostty terminal config |
-| `ssh` | `ssh-agent` launchd job and its start script, plus `allowed_signers` for verifying SSH-signed commits |
+| `ssh` | `ssh-agent` launchd jobs — the agent itself, a restart-on-openssh-upgrade job, and a socket-level watchdog — plus `allowed_signers` for verifying SSH-signed commits |
 | `claude` | Claude Code `settings.json`, plus the `git-sign-notify.sh` hook that warns before a git command needing a hardware-key signature |
 
 ## Usage
@@ -66,8 +66,9 @@ missing copy is harmless. And `settings.json` is rewritten by Claude Code itself
 
 The `ssh` package is currently the only one that ships launch agents:
 `com.homebrew.ssh-agent`, which runs Homebrew's `ssh-agent` on a fixed socket at
-`~/.ssh/agent.sock`, and `com.homebrew.ssh-agent-restart`, which restarts it when
-Homebrew's openssh binaries change.
+`~/.ssh/agent.sock`; `com.homebrew.ssh-agent-restart`, which restarts it when
+Homebrew's openssh binaries change; and `com.ben.ssh-agent-watchdog`, which
+alerts when the agent's socket dies or the agent restarts empty.
 
 #### The ssh-agent restart job
 
@@ -129,6 +130,40 @@ To inspect:
 ```bash
 launchctl list  com.homebrew.ssh-agent               # PID and last exit status
 launchctl print gui/$(id -u)/com.homebrew.ssh-agent  # full job state, sockets, env
+```
+
+#### The ssh-agent watchdog
+
+**Why it exists.** `KeepAlive` on the agent job restarts the *process*, but the
+failure that actually happens is socket-level: `~/.ssh/agent.sock` goes dead
+(`Connection refused`) or is hijacked by a stray second run of `ssh-agent.sh`
+while launchd's process stays up. KeepAlive sees a healthy process and does
+nothing; every SSH consumer fails anyway. First observed 2026-11-24 — ~90
+minutes of dead auth with the agent "running".
+
+**What it does.** Every 120s, `agent-watchdog.sh` probes the *socket*
+(`ssh-add -l`) and acts only on transitions: `dead` (socket unreachable),
+`empty` (agent alive, no keys), `ok`. Transitions append
+`~/.ssh/agent-watchdog.log` and post a desktop notification; death entries also
+capture the socket's `lsof` holders and a process snapshot, so the next
+incident names its cause. Read the log first when SSH auth misbehaves.
+
+The notification uses `osascript`, not the OSC 777 escape the `claude` package
+prefers — a launchd job has no pty to write the sequence to, so Script Editor
+attribution is the only option here.
+
+Related hardening: `ssh-agent.sh` refuses to replace a live agent — if the
+socket already answers, it exits 0 instead of deleting the socket from under
+running clients. Only launchd should ever run that script; the guard makes
+stray invocations (manual debugging, a second copy) harmless. If launchd spawns
+it while a *foreign* live agent owns the socket, it exits 0 and KeepAlive
+retries on its normal throttle — the watchdog alerts in the meantime.
+
+Reload after editing the plist (script edits need none, as with the other jobs):
+
+```bash
+launchctl bootout   gui/$(id -u)/com.ben.ssh-agent-watchdog
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.ben.ssh-agent-watchdog.plist
 ```
 
 Notes:

@@ -1,6 +1,14 @@
 #!/bin/bash
 SOCK="$HOME/.ssh/agent.sock"
 
+# Refuse to replace a live agent: a second run would delete its socket out
+# from under every client. ssh-add -l exits 0 with keys and 1 without — both
+# mean an agent owns the socket; only 2 (unreachable) means we may proceed.
+SSH_AUTH_SOCK="$SOCK" /usr/bin/ssh-add -l >/dev/null 2>&1
+if [ $? -lt 2 ]; then
+  exit 0
+fi
+
 rm -f "$SOCK"
 
 # Publish the socket path to the GUI session so apps launched from the Dock or

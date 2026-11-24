@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
+<!--
+  Socket-level watchdog for com.homebrew.ssh-agent. KeepAlive on the agent job
+  restarts the process, but the observed failure mode is a dead or hijacked
+  SOCKET with a live process, which launchd cannot see. Probes the socket with
+  ssh-add -l every 120s; on dead/empty/ok transitions it appends
+  ~/.ssh/agent-watchdog.log and posts a desktop notification. Death entries
+  capture the socket's lsof holders and a process snapshot for attribution.
+  See README "launchd agents".
+-->
 <dict>
     <key>Label</key>
     <string>com.ben.ssh-agent-watchdog</string>
