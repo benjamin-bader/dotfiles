@@ -163,6 +163,10 @@ if [ -f ~/.profile_creds ]; then
   source ~/.profile_creds
 fi
 
+if [ -f ~/.tmdb_reader ]; then
+  source ~/.tmdb_reader
+fi
+
 # rust
 if [ -f ~/.cargo/env ]; then
   source ~/.cargo/env
