@@ -19,10 +19,10 @@ This installs Xcode CLI tools, Homebrew, brew dependencies, and stows all packag
 | Package | Contents |
 |---|---|
 | `zsh` | `.zshrc` — shell config, aliases, tool initialization |
-| `git` | `.gitconfig`, plus `.gitconfig-work` included conditionally for `togethercomputer`/`togethersecured` remotes (work identity and SSH commit signing) |
+| `git` | `.gitconfig`, plus `.gitconfig-work` included conditionally for `togethercomputer`/`togethersecured` remotes (work identity and SSH commit signing), and `git-ssh-keygen-notify` for signing notifications |
 | `ghostty` | Ghostty terminal config |
-| `ssh` | `ssh-agent` launchd jobs — the agent itself, a restart-on-openssh-upgrade job, and a socket-level watchdog — plus `allowed_signers` for verifying SSH-signed commits |
-| `claude` | Claude Code `settings.json`, plus the `git-sign-notify.sh` hook that warns before a git command needing a hardware-key signature |
+| `ssh` | `ssh-agent` launchd jobs — the agent itself, a restart-on-openssh-upgrade job, and a socket-level watchdog — plus `allowed_signers` for verifying SSH-signed commits and `rotate-github-keys.sh` |
+| `claude` | Claude Code `settings.json` |
 
 ## Usage
 
@@ -32,35 +32,62 @@ This installs Xcode CLI tools, Homebrew, brew dependencies, and stows all packag
 ./install.sh
 ```
 
-### Claude Code signing notifications
+### Git SSH signing notifications
 
-`claude/.claude/hooks/git-sign-notify.sh` runs as a `PreToolUse`/`Bash` hook and
-posts a desktop notification before Claude Code runs a git command that will ask
-the YubiKey for a signature, so there's time to touch it. It fires on
-`commit`/`revert`/`merge`/`cherry-pick`/`rebase` when `commit.gpgsign` is true
-(and on `tag` when `tag.gpgsign` is), honors an explicit `-S`, and stays quiet on
-`--no-gpg-sign` and in repos that don't sign — so it's silent in this repo, whose
-personal remote doesn't match the work `includeIf`. It always exits 0 and can
-never block a commit.
+`git/.local/bin/git-ssh-keygen-notify` is installed as `gpg.ssh.program` in
+`.gitconfig-work`, so Git invokes it instead of `ssh-keygen` for SSH signing. On
+`-Y sign` it notifies, then execs Homebrew's `ssh-keygen` unchanged. Verification
+operations pass through silently.
 
-The notification is an OSC 777 escape sequence written to the pty of the `claude`
-process that spawned the hook, not an `osascript` call. That matters twice over:
-the sequence is bound to the terminal surface it came from, so clicking the
-notification focuses *that tab*, whereas an `osascript` notification is
-attributed to Script Editor and clicking one focuses Script Editor. Set
-`GIT_SIGN_NOTIFY_MODE=osascript` (or `both`) to override.
+On Ghostty it uses `terminal-notifier`, so the banner appears even while the
+terminal surface is focused (Ghostty suppresses OSC 9/777 notifications for a
+focused surface). Clicking the banner runs Ghostty's AppleScript `focus` command
+for the terminal whose tty owns the git process. Other terminals fall back to an
+OSC 9/777 notification written to the nearest ancestor pty. No `osascript`
+notification is used.
 
-**If notifications ever go silent, check the terminal's macOS notification
-permission before suspecting the escape sequence.** The two are
-indistinguishable from the outside — Ghostty parses the sequence and then posts
-nothing at all. `cmd+shift+,` (`reload_config`) is the quick independent check,
-since Ghostty notifies on config reload by default.
+Because the trigger is the actual signing operation rather than a predicted git
+command, it covers Claude Code, shells, IDEs, rebases, cherry-picks, and tags
+alike. The process-tree walk goes all the way to PID 1, so deeper shells and
+wrappers still resolve to the owning terminal.
+
+**If notifications go silent, check macOS notification permission for
+`terminal-notifier`** (and for Ghostty when using the OSC fallback). A revoked
+permission is indistinguishable from a broken notification path. `cmd+shift+,`
+(`reload_config`) is a quick independent Ghostty check, since Ghostty notifies
+on config reload by default.
 
 Two things this package deliberately does *not* do. `~/.claude/hooks/nono-hook.sh`
 is referenced by `settings.json` but isn't tracked: nono installs it itself for
 the claude-code profile, and it no-ops unless `$NONO_CAP_FILE` is set, so a
 missing copy is harmless. And `settings.json` is rewritten by Claude Code itself
 — changing the theme or effort level will turn up as a diff here.
+
+### Rotating GitHub SSH keys
+
+`ssh/.ssh/rotate-github-keys.sh` rotates the `github.com` authentication key and
+the YubiKey-resident signing key in one pass:
+
+```bash
+~/.ssh/rotate-github-keys.sh
+```
+
+It generates `~/.ssh/id_gh<N>` (ed25519, passphrase) and
+`~/.ssh/id_github_sk_<N>` (ed25519-sk, resident, FIDO app `ssh:github<N>`), points
+the `Host github.com` block at the new auth key, appends the signing key to
+`allowed_signers`, and updates `user.signingKey` in both git configs. `N` is one
+past the highest `id_gh*`/`id_github_sk*` number in `~/.ssh`, and
+`personal.github.com` is left alone.
+
+With the default options it also adds both public keys to the work GitHub account
+(`bendb-togetherai`) and opens the SSH key settings page for SSO authorization.
+Adding a signing key needs the `admin:ssh_signing_key` token scope; the script
+offers to switch accounts, run `gh auth refresh`, and switch back. Use
+`--no-github` for a local-only rotation, or `--help` for the rest.
+
+Old keys are left in place: old commits still verify through their existing
+`allowed_signers` entries, and the old auth key stays on GitHub until you remove
+it.
 
 ### launchd agents
 

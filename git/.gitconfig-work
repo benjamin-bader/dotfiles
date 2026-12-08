@@ -9,5 +9,6 @@
 
 [gpg "ssh"]
     allowedSignersFile = ~/.ssh/allowed_signers
+    program = /Users/bbader/.local/bin/git-ssh-keygen-notify
 
 

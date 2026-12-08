@@ -1,0 +1,82 @@
+#!/bin/sh
+# gpg.ssh.program wrapper: notify when Git is about to request an SSH
+# signature, then run the real ssh-keygen unchanged.
+#
+# Git invokes this as: -Y sign -n git -f <key> <buffer>
+# Verification calls (-Y find-principals / -Y verify) pass through silently.
+#
+# On Ghostty, use terminal-notifier so the notification appears even while the
+# terminal surface is focused (Ghostty suppresses OSC 9/777 notifications for
+# a focused surface). Clicking the notification runs Ghostty's AppleScript
+# `focus` command for the terminal whose tty owns this git process. Other
+# terminals fall back to an OSC notification written to the nearest ancestor
+# pty.
+#
+# GIT_SIGN_NOTIFY_TTY overrides the resolved pty (useful for testing).
+
+set -u
+
+notify=0
+if [ "${1:-}" = "-Y" ] && [ "${2:-}" = "sign" ]; then
+  notify=1
+fi
+
+resolve_tty() {
+  pid=$$
+  i=0
+  while [ "$pid" -gt 1 ] && [ "$i" -lt 64 ]; do
+    t="$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ')"
+    case "$t" in
+      ''|'??') ;;
+      *) printf '/dev/%s\n' "$t"; return 0 ;;
+    esac
+    p="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')"
+    [ -n "$p" ] && [ "$p" -gt 1 ] || return 1
+    pid="$p"
+    i=$((i + 1))
+  done
+  return 1
+}
+
+if [ "$notify" -eq 1 ]; then
+  title="git signature required"
+  body="Touch the key when it blinks."
+  dev="${GIT_SIGN_NOTIFY_TTY:-$(resolve_tty || true)}"
+  notifier="$(command -v terminal-notifier 2>/dev/null || true)"
+
+  if [ -n "$notifier" ] && [ "${TERM_PROGRAM:-}" = "ghostty" ]; then
+    if [ -n "$dev" ]; then
+      focus_cmd="osascript -e 'on run argv' -e 'tell application \"Ghostty\" to focus (first terminal whose tty is (item 1 of argv))' -e 'end run' $dev"
+      "$notifier" \
+        -title "$title" \
+        -message "$body" \
+        -sound Submarine \
+        -group git-signature \
+        -activate com.mitchellh.ghostty \
+        -execute "$focus_cmd" \
+        >/dev/null 2>&1 || true
+    else
+      "$notifier" \
+        -title "$title" \
+        -message "$body" \
+        -sound Submarine \
+        -group git-signature \
+        >/dev/null 2>&1 || true
+    fi
+  elif [ -n "$dev" ] && [ -w "$dev" ]; then
+    case "${TERM_PROGRAM:-}:${TERM:-}" in
+      *[Ii]term*)
+        printf '\033]9;%s - %s\a' "$title" "$body" > "$dev" 2>/dev/null || true
+        ;;
+      *)
+        printf '\033]777;notify;%s;%s\a' "$title" "$body" > "$dev" 2>/dev/null || true
+        ;;
+    esac
+
+    # Ghostty's default bell-features include attention/title, so this is a
+    # dock bounce and title flash, not a sound.
+    printf '\a' >> "$dev" 2>/dev/null || true
+  fi
+fi
+
+exec /opt/homebrew/bin/ssh-keygen "$@"

@@ -1,11 +1,8 @@
 {
-  "env": {
-    "GIT_SIGN_NOTIFY_MODE": "both"
-  },
   "permissions": {
     "defaultMode": "auto"
   },
-  "model": "claude-fable-5-1",
+  "model": "claude-fable-5-2[1m]",
   "hooks": {
     "PostToolUseFailure": [
       {
@@ -14,18 +11,6 @@
           {
             "type": "command",
             "command": "$HOME/.claude/hooks/nono-hook.sh"
-          }
-        ]
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "$HOME/.claude/hooks/git-sign-notify.sh",
-            "timeout": 5
           }
         ]
       }
@@ -76,5 +61,6 @@
       "**Trusted repo**: the git repository the agent started in, /Users/bbader/Development/irmea, and its configured remote `github.com:togethersecured/irmea` (private); other checkouts and projects under ~ are out of scope.",
       "**Org-specific CLIs**: None configured"
     ]
-  }
+  },
+  "skipWorkflowUsageWarning": true
 }
